@@ -29,6 +29,10 @@ class AltTextTests(unittest.TestCase):
     def test_tilde_fence_ignored(self):
         self.assertEqual(audit("~~~\n![](x.png)\n~~~"), [])
 
+    def test_fence_with_trailing_text_is_not_a_closing_fence(self):
+        text = "```\n``` not a closer\n![](code.png)\n```  \n"
+        self.assertEqual(audit(text), [])
+
     def test_indented_code_ignored(self):
         self.assertEqual(audit("    ![](x.png)"), [])
 
