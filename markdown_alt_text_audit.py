@@ -18,6 +18,15 @@ def _mask_inline_code(text: str) -> str:
     return _INLINE_CODE.sub(lambda match: "".join("\n" if char == "\n" else " " for char in match.group()), text)
 
 
+def _is_escaped(text: str, position: int) -> bool:
+    backslashes = 0
+    position -= 1
+    while position >= 0 and text[position] == "\\":
+        backslashes += 1
+        position -= 1
+    return backslashes % 2 == 1
+
+
 def _is_fence_open(match: re.Match[str]) -> bool:
     marker, info = match.groups()
     return marker[0] != "`" or "`" not in info
@@ -64,6 +73,8 @@ def audit(markdown: str) -> list[dict]:
         masked_lines = _mask_inline_code("\n".join(line for _, line in chunk)).split("\n")
         for (line_number, _), line in zip(chunk, masked_lines):
             for match in _IMAGE.finditer(line):
+                if _is_escaped(line, match.start()):
+                    continue
                 alt, destination, label = match.groups()
                 if label is not None and label.strip().casefold() not in references:
                     continue

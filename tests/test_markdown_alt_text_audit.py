@@ -39,6 +39,13 @@ class AltTextTests(unittest.TestCase):
     def test_inline_code_ignored(self):
         self.assertEqual(audit("`![](example.png)` and ![](real.png)"), [{"line": 1, "issue": "empty-alt", "alt": ""}])
 
+    def test_escaped_image_marker_is_text_but_even_backslashes_leave_image_active(self):
+        self.assertEqual(audit(r"\![](literal.png)"), [])
+        self.assertEqual(
+            audit(r"\\![](real.png)"),
+            [{"line": 1, "issue": "empty-alt", "alt": ""}],
+        )
+
     def test_multiline_inline_code_ignored_but_real_image_reported(self):
         text = "`example\n![](inside.png)\ncode` ![](outside.png)"
         self.assertEqual(audit(text), [{"line": 3, "issue": "empty-alt", "alt": ""}])
