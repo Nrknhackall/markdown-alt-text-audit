@@ -39,6 +39,10 @@ class AltTextTests(unittest.TestCase):
     def test_inline_code_ignored(self):
         self.assertEqual(audit("`![](example.png)` and ![](real.png)"), [{"line": 1, "issue": "empty-alt", "alt": ""}])
 
+    def test_multiline_inline_code_ignored_but_real_image_reported(self):
+        text = "`example\n![](inside.png)\ncode` ![](outside.png)"
+        self.assertEqual(audit(text), [{"line": 3, "issue": "empty-alt", "alt": ""}])
+
     def test_line_numbers(self):
         self.assertEqual(audit("# title\n\n![](x.png)"), [{"line": 3, "issue": "empty-alt", "alt": ""}])
 

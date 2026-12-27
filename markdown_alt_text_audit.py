@@ -11,6 +11,11 @@ from pathlib import Path
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _REFERENCE = re.compile(r"^\s{0,3}\[([^\]]+)\]:\s*\S+")
 _IMAGE = re.compile(r"!\[([^\]]*)\](?:\(((?:[^()]|\([^()]*\))*)\)|\[([^\]]*)\])")
+_INLINE_CODE = re.compile(r"(?<!`)(?P<ticks>`+)(?!`).*?(?<!`)(?P=ticks)(?!`)", re.DOTALL)
+
+
+def _mask_inline_code(text: str) -> str:
+    return _INLINE_CODE.sub(lambda match: "".join("\n" if char == "\n" else " " for char in match.group()), text)
 
 
 def _is_fence_open(match: re.Match[str]) -> bool:
@@ -51,6 +56,21 @@ def audit(markdown: str) -> list[dict]:
     issues = []
     fence_char = None
     fence_length = 0
+    chunk: list[tuple[int, str]] = []
+
+    def scan_chunk() -> None:
+        if not chunk:
+            return
+        masked_lines = _mask_inline_code("\n".join(line for _, line in chunk)).split("\n")
+        for (line_number, _), line in zip(chunk, masked_lines):
+            for match in _IMAGE.finditer(line):
+                alt, destination, label = match.groups()
+                if label is not None and label.strip().casefold() not in references:
+                    continue
+                if not alt.strip():
+                    issues.append({"line": line_number, "issue": "empty-alt", "alt": ""})
+        chunk.clear()
+
     for line_number, line in enumerate(lines, 1):
         fence = _FENCE.match(line)
         if fence_char is not None:
@@ -58,18 +78,15 @@ def audit(markdown: str) -> list[dict]:
                 fence_char = None
             continue
         if fence and _is_fence_open(fence):
+            scan_chunk()
             marker = fence.group(1)
             fence_char, fence_length = marker[0], len(marker)
             continue
-        if line.startswith("    ") or line.startswith("\t"):
+        if not line or line.startswith("    ") or line.startswith("\t"):
+            scan_chunk()
             continue
-        scan_line = re.sub(r"(`+).*?\1", "", line)
-        for match in _IMAGE.finditer(scan_line):
-            alt, destination, label = match.groups()
-            if label is not None and label.strip().casefold() not in references:
-                continue
-            if not alt.strip():
-                issues.append({"line": line_number, "issue": "empty-alt", "alt": ""})
+        chunk.append((line_number, line))
+    scan_chunk()
     return issues
 
 
